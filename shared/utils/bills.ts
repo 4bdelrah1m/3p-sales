@@ -32,3 +32,12 @@ export function calc(v = ''): number {
   const n = sum()
   return i === t.length && Number.isFinite(n) ? Math.round(n * 100) / 100 : 0
 }
+
+export type Config = { types: { name: string, tips: boolean }[], send: string[], copy: string[], start: number }
+export const DEFAULTS: Config = { types: [{ name: 'عطور', tips: false }, { name: 'بردي', tips: true }], start: 1,
+  send: ['Type', 'Date', 'Company', 'Guide', 'Seller', 'Sales', 'Commission Rate'],
+  copy: ['Type', 'Date', 'Company', 'Guide', 'Seller', 'Sales', 'Commission Rate', 'Notes'] }
+export const COLS: Record<string, (b: Bill) => string | number> = {
+  Type: b => b.type, Date: b => b.date, Company: b => b.company, Guide: b => b.guide, Seller: b => b.seller,
+  Sales: b => calc(b.sales), tips: b => b.tips ? calc(b.tips) : '', 'Commission Rate': b => b.rate, Notes: b => b.notes
+}

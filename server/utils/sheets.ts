@@ -32,22 +32,26 @@ export async function saveRow(bill: Bill, row?: number) {
 }
 export const clearRow = (row: number) => api(DB(), `/values/${range('DB', `A${row}:K${row}`)}:clear`, 'POST', {})
 
+export async function config(): Promise<Config> {
+  try { return JSON.parse((await read('Config'))[0]![0]!) } catch { return DEFAULTS }
+}
+
 // Rewrites one of the app's own tabs
-async function write(id: string, tab: string, values: unknown[][]) {
+export async function write(id: string, tab: string, values: unknown[][], start = 1) {
   const info = await api(id, '?fields=sheets.properties.title')
   if (!info.sheets.some((s: any) => s.properties.title === tab)) {
     await api(id, ':batchUpdate', 'POST', { requests: [{ addSheet: { properties: { title: tab } } }] })
   }
   await api(id, `/values/${range(tab)}:clear`, 'POST', {})
   const safe = values.map(r => r.map(v => typeof v === 'string' && /^[=+\-@]/.test(v) ? `'${v}` : v))
-  await api(id, `/values/${range(tab, 'A1')}?valueInputOption=USER_ENTERED`, 'PUT', { values: safe })
+  await api(id, `/values/${range(tab, String.fromCharCode(64 + start) + '1')}?valueInputOption=USER_ENTERED`, 'PUT', { values: safe })
 }
 
 export async function rebuild(approved: Bill[], changed: Bill[]) {
   const list = await companies()
   const find = (n: string) => list.find(c => c.keys.includes(norm(n)))
   const done = new Set<string>()
-  const head = ['Type', 'Date', 'Company', 'Guide', 'Seller', 'Sales', 'Commission Rate']
+  const { send: head, start } = await config()
   for (const b of changed) {
     const co = find(b.company)
     if (!co?.id) throw createError({ statusCode: 400, message: `شركة بدون شيت: ${b.company}` })
@@ -59,6 +63,6 @@ export async function rebuild(approved: Bill[], changed: Bill[]) {
     const tab = `${MONTHS[Number(ym.slice(5)) - 1]} ${b.type} ${ym.slice(0, 4)}${test ? ' ' + co.name : ''} - النظام`
     const mine = approved.filter(x => x.date.startsWith(ym) && x.type === b.type && find(x.company)?.id === co.id)
       .sort((a, z) => a.date.localeCompare(z.date))
-    await write(test || co.id, tab, [head, ...mine.map(x => [x.type, x.date, co.name, x.guide, x.seller, calc(x.sales), x.rate])])
+    await write(test || co.id, tab, [head, ...mine.map(x => head.map(h => COLS[h]!({ ...x, company: co.name })))], start)
   }
 }
