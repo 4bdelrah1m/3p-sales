@@ -1,7 +1,10 @@
+// No password: open /?key=YOUR_KEY once and this device is remembered for a year
 export default defineEventHandler((event) => {
-  const pass = process.env.APP_PASSWORD
-  const sent = Buffer.from((getHeader(event, 'authorization') || '').slice(6), 'base64').toString()
-  if (pass && sent.slice(sent.indexOf(':') + 1) === pass) return
-  setHeader(event, 'WWW-Authenticate', 'Basic realm="shop", charset="UTF-8"')
-  throw createError({ statusCode: 401, statusMessage: 'Password required' })
+  const key = process.env.ACCESS_KEY
+  if (key && getCookie(event, 'access') === key) return
+  if (key && getQuery(event).key === key) {
+    setCookie(event, 'access', key, { httpOnly: true, secure: !import.meta.dev, sameSite: 'strict', maxAge: 60 * 60 * 24 * 365 })
+    return
+  }
+  throw createError({ statusCode: 404, statusMessage: 'Not found' })
 })
